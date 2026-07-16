@@ -151,26 +151,21 @@
 - 완료:
   - T-001 프로젝트 세팅 — Bootstrap.unity(GameBootstrap 1개), SampleScene 삭제
   - T-002a 프로젝트 설정 계약 — 레이어 인덱스, Build Settings 씬 등록
-  - T-002b PlayMode 테스트 하네스 — commit 3de2912, **미푸시**
-    MetricLog / LayerContractTests / Physics2DBaselineTests / asmdef / run-playmode-tests.sh
+  - T-002b PlayMode 테스트 하네스 — commit 3de2912
+    MetricLog / LayerContractTests / asmdef / run-playmode-tests.sh
     역검증 완료(기대 step 50→25 시 실패 확인, 실패 시에도 [METRIC] 출력 확인)
-- 진행 중:
-  - T-002c 프로젝트 2D → 3D 전환 (지시서 발행됨, Unity 종료 상태에서 실행)
+  - T-002c 프로젝트 2D → 3D 전환 — commit dcc0c20
+    Default Behavior Mode 3D / 2D 전용 feature·패키지 제거 / 3D 물리 설정 감사
+  - T-002d PlayMode 테스트 하네스 3D 포팅 + 단언 강화
+    PhysicsBaselineTests / 고정 리터럴 기대값 / 독립 ProjectSettings 계약 / Physics2D 모듈 제거
+- 진행 중: 없음
 - 다음:
-  - T-002d 테스트 하네스 3D 포팅 + 단언 강화 (T-002c 감사 결과 반영해서 작성)
   - T-003 로컬 1인 프로토타입 → 수동 플레이테스트 재미 검증
-- 로드맵: 3D 전환 → 하네스 포팅 → 로컬 프로토타입 → 손맛 검증 → 네트워킹 → 레벨 → 출시
+- 로드맵: 로컬 프로토타입 → 손맛 검증 → 네트워킹 → 레벨 → 출시
 
 ## 미해결 리스크 / 열린 질문
-- **T-002b 하네스의 기대값이 동어반복일 가능성.** 낙하 테스트의 기대값이
-  `Physics.gravity` / `Time.fixedDeltaTime`을 런타임에서 읽어 계산된다면,
-  ProjectSettings를 바꿔도 양변이 함께 움직여 테스트가 통과한다.
-  기대값은 반드시 테스트 내 const 리터럴(-9.81 / 0.02 / 50 step)에서만 나와야 한다.
-  → T-002d에서 교정 + 중력을 흔드는 역검증으로 확인.
-- **허용 오차(tolerance) 미확인.** 현재 값이 느슨하면 사실상 아무것도 잡지 못한다.
-  → T-002d에서 낙하 1e-3f / 중력·timestep 1e-4f로 명시.
-- **T-002a가 2D 충돌 매트릭스를 건드렸을 가능성.** T-002c 감사 항목.
-- 3D 전환 후 첫 에디터 실행 시 Library 재빌드로 수 분 소요 예상. 정상.
+- **GameBootstrap.cs가 런타임에 orthographic 카메라를 생성한다.** 뒤에서 보는 3D에는
+  원근 투영이 필요하다. T-003 프로토타입에서 카메라 전체(위치/각도/FOV)와 함께 정의한다.
 
 ## 현실 감각
 - MVP 3~4개월(몰입 시). Steam 파트너 $100.
