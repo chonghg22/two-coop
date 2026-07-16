@@ -31,12 +31,18 @@ namespace PaddleCoop.Prototype
 
         private Rigidbody ballBody;
         private Transform followCamera;
+        private PlankRoll plankRoll;
 
         public void Build()
         {
             var frictionlessMaterial = CreateFrictionlessMaterial();
             var course = CreateCourse(frictionlessMaterial);
             ballBody = CreateBall(course.transform, frictionlessMaterial);
+
+            var plankObject = new GameObject("Plank");
+            plankRoll = plankObject.AddComponent<PlankRoll>();
+            plankRoll.Initialize(ballBody, course.transform, ballRadius);
+
             followCamera = CreateCamera(ballBody.position).transform;
             CreateDirectionalLight();
         }
