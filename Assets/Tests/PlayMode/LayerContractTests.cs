@@ -22,5 +22,14 @@ namespace PaddleCoop.Tests
 
             Assert.That(actualLayer, Is.EqualTo(7));
         }
+
+        [Test]
+        public void GroundAndVehicleLayersCollide()
+        {
+            var ignoreGroundVehicle = Physics.GetIgnoreLayerCollision(6, 7);
+            Metrics.Record("ignore_ground_vehicle", ignoreGroundVehicle ? 1 : 0, "bool");
+
+            Assert.That(ignoreGroundVehicle, Is.False);
+        }
     }
 }
