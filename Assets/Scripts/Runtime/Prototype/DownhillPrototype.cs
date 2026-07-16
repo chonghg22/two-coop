@@ -32,6 +32,7 @@ namespace PaddleCoop.Prototype
         private Rigidbody ballBody;
         private Transform followCamera;
         private PlankRoll plankRoll;
+        private VehicleSteering vehicleSteering;
 
         public void Build()
         {
@@ -42,6 +43,17 @@ namespace PaddleCoop.Prototype
             var plankObject = new GameObject("Plank");
             plankRoll = plankObject.AddComponent<PlankRoll>();
             plankRoll.Initialize(ballBody, course.transform, ballRadius);
+
+            // Steering lives on the ball GameObject so it receives the ball's own
+            // collision callbacks (grounded detection). It applies the lateral force;
+            // it never touches the plank's roll state (obstacles do that in T-003b-3).
+            vehicleSteering = ballBody.gameObject.AddComponent<VehicleSteering>();
+            vehicleSteering.Initialize(
+                ballBody,
+                course.transform,
+                ballRadius,
+                plankRoll.PlankHalfLateralWidth,
+                plankRoll.transform);
 
             followCamera = CreateCamera(ballBody.position).transform;
             CreateDirectionalLight();

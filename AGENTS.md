@@ -49,7 +49,7 @@
   손맛이 무너지는 지점을 미리 측정해야 한다.
 
 ## ADR-003: 탈것의 정체 — 굴러가는 공 + 질량 비대칭 널빤지
-- 상태: 확정 (2026-07-16 4판 / 조향 힘 주입 방식 정정)
+- 상태: 확정 (2026-07-16 5판 / 조향 COM 공식에서 ballMass 제외·ForceMode.Acceleration 확정)
 - 개정 이력:
   - 초판: 사이드뷰 2D로 기술됨. 작성 오류였다. 3D는 초판 이전에 결정된 사항이며 ADR 작성 시 유실.
     1차 개정으로 정정. 2D 템플릿은 T-002c로 전환 완료.
@@ -59,11 +59,22 @@
     본 개정으로 캐빙을 폐기하고 장애물 회피를 코어로 명시한다.
   - 3차(본 개정): 장애물 충돌 판정을 "전복 임펄스"로 확정(즉사 아님).
     갭/점프대를 MVP에 복원하되 **사유를 교체**한다(존버 차단 → 페이싱). 순서는 T-004.
-  - 4차(본 개정): **조향의 힘 주입 방식을 AddForceAtPosition → 명시적 횡력 AddForce로 정정.**
+  - 4차: **조향의 힘 주입 방식을 AddForceAtPosition → 명시적 횡력 AddForce로 정정.**
     T-003a 코드 리뷰에서 발견. freezeRotation = true 때문에 AddForceAtPosition의 토크 성분이
     전량 폐기되어 오프셋 인자가 무의미했다(선형 성분은 위치와 무관하므로 AddForce와 동일).
     마찰 0이라 freezeRotation을 풀어도 스핀이 횡변위로 전환되지 않는다. 이중으로 막혀 있었다.
     **사유(사유 2 "중력을 통해서만 세상에 닿는다")는 보존하고 API만 교체한다.**
+  - 5차(본 개정): **합성 무게중심(comOffsetX) 분모에서 ballMass를 제거하고,
+    힘 적용을 `ForceMode.Force · ballMass` → `ForceMode.Acceleration`으로 확정.**
+    T-003b-2 구현 중 발견. 4판 공식은 분모에 ballMass를 넣어 조향 가속도가 공 질량에
+    의존했다. 그런데 ballMass는 고정 튜닝 상수(1.0)이고 공은 접지축(오프셋 0) 위에 있으므로,
+    분모에 넣으면 **무관한 튜닝 손잡이(공 질량)가 조향 응답을 조용히 재튜닝**한다.
+    조향은 라이더 2명과 g/ballRadius 기하에만 의존해야 한다. 따라서 분모는 `m1 + m2`이며,
+    힘은 설계식의 단위(가속도)를 그대로 반영하는 `ForceMode.Acceleration`으로 적용해
+    공 질량과 독립시킨다. `Force · ballMass`와 수학적으로 동일하나 단위 의도가 명시적이다.
+    **사유 2·4판의 API 교체는 그대로 보존되며, g는 여전히 식에 남는다.**
+    ※ 4판이 AGENTS.md에 명시한 공식을 코드가 그대로 옮겼다면 이 결함이 산출물에 박혔을 것이다.
+    T-003b-2 티켓의 완료 테스트("공 질량 변경에 조향 불변")가 4판 공식과 모순되어 드러났다.
   - ※ 교훈(신규): 이 ADR은 "마찰 0 + freezeRotation → 장애물은 트리거여야 한다"는 귀결을
     장애물에 대해서만 추적하고 **조향에 대해서는 추적하지 않았다.**
     같은 전제에서 같은 결론이 나온다. 전제를 바꿀 때는 그 전제에 의존하는 항목을
@@ -169,10 +180,13 @@
   접지점 → 합성 무게중심을 잇는 선의 기울기만큼 중력이 횡분력을 만든다.
   이 기하를 물리 엔진에 위임할 수 없으므로 명시적으로 계산한다.
   ```
-  comOffsetX   = (m1·p1OffsetX + m2·p2OffsetX) / (m1 + m2 + ballMass)
+  comOffsetX   = (m1·p1OffsetX + m2·p2OffsetX) / (m1 + m2)   // ballMass 제외 (5판)
   lateralAccel = g · (comOffsetX / ballRadius)
-  AddForce(courseRight · lateralAccel · ballMass, ForceMode.Force)
+  AddForce(courseRight · lateralAccel, ForceMode.Acceleration)  // 공 질량 독립 (5판)
   ```
+  **분모에 ballMass를 넣지 않는다(5판).** 공은 접지축(오프셋 0)에 있고 ballMass는 고정
+  튜닝 상수이므로, 넣으면 무관한 손잡이가 조향을 재튜닝한다. 힘은 `ForceMode.Acceleration`으로
+  적용해 설계식의 단위(가속도)를 그대로 반영하고 공 질량과 독립시킨다.
   **g가 식에 남아 있어야 한다.** 창발이 아니라 명시적 공식이 될 뿐,
   "내 입력이 중력을 통해서만 세상에 닿는다"는 유지된다.
   이는 "물리 조인트보다 명시적이고 직렬화 가능한 상태 선호" 원칙과도 일치한다.
@@ -263,7 +277,8 @@
 - [확정] **장애물 접촉은 즉사가 아니다. 실패는 전복이다.** 임펄스 크기가 관대함 슬라이더 (3판)
 - [확정] **갭/점프대 MVP 포함. 사유는 페이싱(존버 차단 아님). 착수는 T-004** (3판)
 - [확정] **공중에서는 조향이 무효다. 물리적 귀결이며 체공 시간을 짧게 유지해 대응** (3판)
-- [확정] **조향은 명시적 횡력 AddForce. lateralAccel = g·(comOffsetX/ballRadius)** (4판)
+- [확정] **조향은 명시적 횡력 AddForce(ForceMode.Acceleration). lateralAccel = g·(comOffsetX/ballRadius)** (5판)
+- [확정] **comOffsetX 분모는 (m1+m2), ballMass 제외. 조향은 공 질량과 독립** (5판)
 - [확정] **AddForceAtPosition 사용 금지. freezeRotation이 토크를 폐기해 무의미하다** (4판)
 - [확정] **횡력은 courseRight, 롤 축은 course.forward. 월드 축 금지(경사 8° 어긋남)** (4판)
 - [확정] 네트워킹 모델: 입력 동기화 (ADR-002)
@@ -271,6 +286,7 @@
 - [확정] 물리 조인트보다 명시적 상태 + PD 힘 선호. 조인트 0개
 - [폐기] ~~입력 매핑: 조향 겸 감속~~ (2판, 캐빙 폐기) / ~~갭·점프대 = 존버 차단 필수 요소~~ (3판, 사유 교체)
 - [폐기] ~~합성 무게중심을 AddForceAtPosition으로 전달~~ (4판, freezeRotation과 양립 불가)
+- [폐기] ~~comOffsetX 분모에 ballMass 포함 / Force·ballMass 적용~~ (5판, 조향의 공-질량 의존 제거)
 - [폐기] ~~공중 조향 무효는 물리적 귀결~~ (4판, isGrounded 게이트로 명시 구현해야 함)
 - [미정] 네트워킹 라이브러리: FishNet / Mirror / Photon 중 택1 (재미 검증 후 결정)
 - [미정] 아트 스타일 (로우폴리 추천), 픽션 스킨, 레벨/코스 디자인
@@ -297,8 +313,11 @@
   - T-002e 전체 중력 벡터 + 지면/탈것 충돌 매트릭스 단언 — commit e0183c3
   - T-003a 낙하 프로토타입(DownhillPrototype) + 런타임 부트스트랩 — commit cec6546
     확정 튜닝값 산출, 캐빙 폐기의 정량 근거(τ 항등식) 확보, 원근 카메라 정의(FOV 60)
+  - T-003b-1 널빤지 롤 상태(float rollAngle/rollVelocity) + PD 구동 + 시각화 — commit 2056676
+  - T-003b-2 플레이어 오프셋 2개 → 합성 무게중심 → 명시적 횡력 AddForce(Acceleration).
+    SteeringState(순수 계산) + VehicleSteering(접지 게이트/힘 적용). ADR-003 5판 동기화 포함.
 - 진행 중: 없음
-- 다음: **T-003b-0 AGENTS.md 동기화 (본 문서 커밋) → T-003b-1**
+- 다음: **T-003b-3 장애물 트리거 → rollVelocity 임펄스 (Obstacle 레이어 신설 + LayerContractTests 확장)**
 - **T-003b는 3분할한다 (4판).** 리뷰 가능한 단위 우선 + 튜닝값 격리가 사유다:
   - **T-003b-1** 널빤지 롤 상태(float rollAngle/rollVelocity) + PD 구동 + 시각화.
     입력 없음. 디버그 훅으로 임의 각속도 주입만 노출.
@@ -312,7 +331,7 @@
 - 로드맵: 아래 로드맵 절 참조
 
 ## 로드맵
-3D 전환 ✅ → 하네스 ✅ → T-003a 낙하 ✅ → **T-003b-1 롤·PD → b-2 조향 → b-3 임펄스**
+3D 전환 ✅ → 하네스 ✅ → T-003a 낙하 ✅ → T-003b-1 롤·PD ✅ → b-2 조향 ✅ → **b-3 임펄스**
 → T-003c 입력·실패조건 → **재미 검증(게이트)** → T-004 갭/점프대 → 네트워킹 → 레벨 → 출시
 
 ## 미해결 리스크 / 열린 질문

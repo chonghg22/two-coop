@@ -41,6 +41,10 @@ namespace PaddleCoop.Prototype
 
         public PlankRollState State => state;
 
+        // The plank's lateral half-span. This is the roll lever arm and, in T-003b-2,
+        // the range the riders' offset may sweep — VehicleSteering clamps offsets to it.
+        public float PlankHalfLateralWidth => plankLateralLength * 0.5f;
+
         public void Initialize(Rigidbody ballBody, Transform course, float ballRadius)
         {
             this.ballBody = ballBody;
